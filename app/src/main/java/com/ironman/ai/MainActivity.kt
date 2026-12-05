@@ -1,0 +1,220 @@
+package com.ironman.ai
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.graphics.Color
+import android.graphics.Typeface
+import android.content.ActivityNotFoundException
+import java.util.Locale
+
+class MainActivity : Activity(), TextToSpeech.OnInitListener {
+    private var recognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private lateinit var status: TextView
+    private lateinit var transcript: TextView
+    private lateinit var mode: TextView
+    private var listening = false
+    private var activeMode = "JARVIS"
+    private val requestMic = 44
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(3, 12, 28)
+        window.navigationBarColor = Color.rgb(3, 12, 28)
+        tts = TextToSpeech(this, this)
+        buildUi()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestMic)
+        } else initRecognizer()
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(24, 36, 24, 24)
+            setBackgroundColor(Color.rgb(3, 12, 28))
+        }
+        val title = TextView(this).apply {
+            text = "IRON MAN AI"
+            textSize = 30f
+            setTextColor(Color.rgb(0, 210, 255))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        val sub = TextView(this).apply {
+            text = "J.A.R.V.I.S  //  U.L.T.R.O.N"
+            textSize = 14f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, 8, 0, 28)
+        }
+        mode = TextView(this).apply {
+            text = "ACTIVE MODE: JARVIS"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, 12, 0, 12)
+        }
+        status = TextView(this).apply {
+            text = "माइक शुरू करने के लिए START LISTENING दबाएँ"
+            textSize = 15f
+            setTextColor(Color.rgb(120, 220, 255))
+            gravity = Gravity.CENTER
+            setPadding(8, 18, 8, 18)
+        }
+        transcript = TextView(this).apply {
+            text = "आपकी बातचीत यहाँ दिखाई देगी।"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setPadding(14, 18, 14, 18)
+        }
+        val scroll = ScrollView(this).apply { addView(transcript) }
+        val jarvis = makeButton("JARVIS MODE") { activeMode = "JARVIS"; mode.text = "ACTIVE MODE: JARVIS"; speak("Jarvis mode activated") }
+        val ultron = makeButton("ULTRON MODE") { activeMode = "ULTRON"; mode.text = "ACTIVE MODE: ULTRON"; speak("Ultron mode activated") }
+        val start = makeButton("START LISTENING") { startListening() }
+        val stop = makeButton("STOP LISTENING") { stopListening(); status.text = "Listening बंद है" }
+        root.addView(title)
+        root.addView(sub)
+        root.addView(mode)
+        root.addView(status)
+        root.addView(jarvis)
+        root.addView(ultron)
+        root.addView(start)
+        root.addView(stop)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+    }
+
+    private fun makeButton(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(12, 75, 112))
+            setOnClickListener { action() }
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins(0, 7, 0, 7)
+            layoutParams = lp
+        }
+
+    private fun initRecognizer() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            status.text = "इस फोन में Speech Recognition उपलब्ध नहीं है"
+            return
+        }
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        recognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { status.text = "सुन रहा हूँ... Hey Jarvis या Hey Ultron बोलें" }
+            override fun onBeginningOfSpeech() { }
+            override fun onRmsChanged(rmsdB: Float) { }
+            override fun onBufferReceived(buffer: ByteArray?) { }
+            override fun onEndOfSpeech() { status.text = "आवाज़ प्रोसेस हो रही है..." }
+            override fun onError(error: Int) {
+                if (listening) status.postDelayed({ if (listening) listenAgain() }, 700)
+            }
+            override fun onResults(results: Bundle?) {
+                val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val heard = words?.firstOrNull().orEmpty()
+                if (heard.isNotBlank()) handleSpeech(heard)
+                if (listening) status.postDelayed({ if (listening) listenAgain() }, 500)
+            }
+            override fun onPartialResults(partialResults: Bundle?) { }
+            override fun onEvent(eventType: Int, params: Bundle?) { }
+        })
+    }
+
+    private fun listenAgain() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+            recognizer?.startListening(intent)
+        } catch (_: Exception) { status.text = "Listening दोबारा शुरू नहीं हो पाई" }
+    }
+
+    private fun startListening() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestMic)
+            return
+        }
+        if (recognizer == null) initRecognizer()
+        listening = true
+        listenAgain()
+    }
+
+    private fun stopListening() {
+        listening = false
+        try { recognizer?.stopListening(); recognizer?.cancel() } catch (_: Exception) { }
+    }
+
+    private fun handleSpeech(raw: String) {
+        val text = raw.lowercase(Locale.ROOT)
+        transcript.append("\\nआप: $raw")
+        when {
+            text.contains("hey jarvis") || text.contains("हे जार्विस") -> {
+                activeMode = "JARVIS"; mode.text = "ACTIVE MODE: JARVIS"
+                respond("जी सर, JARVIS तैयार है।")
+            }
+            text.contains("hey ultron") || text.contains("हे अल्ट्रॉन") -> {
+                activeMode = "ULTRON"; mode.text = "ACTIVE MODE: ULTRON"
+                respond("ULTRON ऑनलाइन है। आदेश दीजिए।")
+            }
+            text.contains("stop listening") || text.contains("सुनना बंद") -> {
+                stopListening(); status.text = "Listening बंद है"
+            }
+            text.contains("समय") || text.contains("time") -> {
+                respond("अभी समय है " + java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(java.util.Date()))
+            }
+            text.contains("नमस्ते") || text.contains("hello") || text.contains("हेलो") -> {
+                respond(if (activeMode == "JARVIS") "नमस्ते सर। मैं आपकी सहायता के लिए तैयार हूँ।" else "नमस्ते। ULTRON सिस्टम सक्रिय है।")
+            }
+            else -> respond(if (activeMode == "JARVIS") "मैंने सुना: $raw। इस कमांड के लिए AI API जोड़ना अगला चरण है।" else "कमांड प्राप्त हुई: $raw। बाहरी कार्रवाई अभी सक्षम नहीं है।")
+        }
+    }
+
+    private fun respond(message: String) {
+        transcript.append("\\n$activeMode: $message\\n")
+        speak(message)
+    }
+
+    private fun speak(message: String) {
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "ironman-${System.currentTimeMillis()}")
+    }
+
+    override fun onInit(statusCode: Int) {
+        if (statusCode == TextToSpeech.SUCCESS) tts?.language = Locale("hi", "IN")
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == requestMic && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            initRecognizer()
+            status.text = "माइक्रोफोन अनुमति मिल गई। START LISTENING दबाएँ।"
+        } else status.text = "माइक्रोफोन अनुमति जरूरी है।"
+    }
+
+    override fun onDestroy() {
+        stopListening()
+        recognizer?.destroy()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+}
