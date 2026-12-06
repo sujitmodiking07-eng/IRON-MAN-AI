@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "1019489145949",
-    "project_id": "myra-ai-5de48",
-    "storage_bucket": "myra-ai-5de48.firebasestorage.app"
+    "project_number": "821860005236",
+    "project_id": "iron-man-ai-14c5f",
+    "storage_bucket": "iron-man-ai-14c5f.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1019489145949:android:1bbe61f4da028da76169b4",
+        "mobilesdk_app_id": "1:821860005236:android:be58ebe8b4435252a26821",
         "android_client_info": {
-          "package_name": "com.aistudio.myraassistant.vqrzkm"
+          "package_name": "com.ironman.ai"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCb1ij3dnnSQbZg977pEEyGvQ2FiPvWbNQ"
+          "current_key": "AIzaSyBtJMagF84KqzDAi3-juGw80ffOfcBs_qI"
         }
       ],
       "services": {
