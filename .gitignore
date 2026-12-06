@@ -1,0 +1,10 @@
+.gradle/
+build/
+**/build/
+*.backup
+*.before-*
+*-backup*.kt
+backup-before-merge/
+build-log.txt
+fix_myra_send.py
+merge_myra_firebase.py

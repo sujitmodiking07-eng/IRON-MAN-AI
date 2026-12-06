@@ -1,5 +1,7 @@
-
 package com.ironman.ai
+
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
 
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
@@ -44,8 +46,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Firebase.initialize(context = this)
-        Firebase.appCheck.installAppCheckProviderFactory(
+        FirebaseApp.initializeApp(this)
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
             DebugAppCheckProviderFactory.getInstance()
         )
 
@@ -131,6 +133,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             respond("ULTRON ऑनलाइन है। आदेश दीजिए।")
         }
 
+        val myra = makeButton("MYRA MODE") {
+            startActivity(Intent(this, MyraActivity::class.java))
+        }
+
         val start = makeButton("START LISTENING") {
             startListening()
         }
@@ -146,6 +152,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(status)
         root.addView(jarvis)
         root.addView(ultron)
+        root.addView(myra)
         root.addView(start)
         root.addView(stop)
         root.addView(
