@@ -1,6 +1,13 @@
 
 package com.ironman.ai
 
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -37,6 +44,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Firebase.initialize(context = this)
+        Firebase.appCheck.installAppCheckProviderFactory(
+            DebugAppCheckProviderFactory.getInstance()
+        )
 
         window.statusBarColor = Color.rgb(3, 12, 28)
         window.navigationBarColor = Color.rgb(3, 12, 28)
@@ -393,13 +404,35 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             else -> {
-                respond(
-                    if (activeMode == "JARVIS") {
-                        "मैंने सुना: $raw। इस कमांड के लिए AI API जोड़ना अगला चरण है।"
-                    } else {
-                        "कमांड प्राप्त हुई: $raw। बाहरी कार्रवाई अभी सक्षम नहीं है।"
-                    }
-                )
+                askGemini(raw)
+            }
+        }
+    }
+
+    private fun askGemini(question: String) {
+        status.text = "Gemini AI सोच रहा है..."
+        val prompt = """
+            You are IRON MAN AI, a dual-personality assistant.
+            ACTIVE MODE: $activeMode
+            If JARVIS: Be polite, intelligent, professional and address the user as Sir. If ULTRON: Be confident, analytical and futuristic, but never threaten anyone. Answer in Hindi or Hinglish.
+            Be helpful, clear and concise.
+            Never claim you performed an action that you did not perform.
+            User question: $question
+        """.trimIndent()
+
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-4-hydrogen")
+                val response = model.generateContent(prompt)
+                val answer = response.text?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: "मुझे जवाब नहीं मिला। दोबारा पूछिए।"
+                respond(answer)
+                status.text = "Gemini AI तैयार है"
+            } catch (e: Exception) {
+                respond("Gemini Error: ${e.message ?: "कृपया इंटरनेट जाँचें"}")
+                status.text = "Gemini connection error"
             }
         }
     }
@@ -410,6 +443,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun speak(message: String) {
+        if (activeMode == "ULTRON") {
+            tts?.setPitch(0.72f)
+            tts?.setSpeechRate(0.88f)
+        } else {
+            tts?.setPitch(1.05f)
+            tts?.setSpeechRate(0.95f)
+        }
         tts?.speak(
             message,
             TextToSpeech.QUEUE_FLUSH,
