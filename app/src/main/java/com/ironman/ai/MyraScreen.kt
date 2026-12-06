@@ -266,9 +266,6 @@ private fun JarvisScreen(
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        ) {
-                            Icon(Icons.Default.Key, null, tint = Cyan)
-                        }
                     }
                     HorizontalDivider(color = Blue.copy(alpha = 0.3f))
                 }
