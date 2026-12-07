@@ -10,7 +10,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.ironman.ai"
+        applicationId = "com.ironman.myra.ai"
         minSdk = 24
         targetSdk = 35
         versionCode = 2
