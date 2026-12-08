@@ -54,6 +54,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.statusBarColor = Color.rgb(3, 12, 28)
         window.navigationBarColor = Color.rgb(3, 12, 28)
 
+        activeMode = intent.getStringExtra("AI_MODE")
+            ?.uppercase(Locale.ROOT)
+            ?.takeIf { it == "JARVIS" || it == "ULTRON" }
+            ?: "JARVIS"
+
         tts = TextToSpeech(this, this)
 
         buildUi()
@@ -79,15 +84,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         val title = TextView(this).apply {
-            text = "IRON MAN AI"
+            text = if (activeMode == "ULTRON") "ULTRON AI" else "JARVIS AI"
             textSize = 30f
-            setTextColor(Color.rgb(0, 210, 255))
+            setTextColor(if (activeMode == "ULTRON") Color.rgb(255, 65, 65) else Color.rgb(0, 210, 255))
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
 
         val sub = TextView(this).apply {
-            text = "J.A.R.V.I.S  //  U.L.T.R.O.N"
+            text = if (activeMode == "ULTRON") "ADVANCED ULTRON SYSTEM" else "J.A.R.V.I.S SYSTEM"
             textSize = 14f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
@@ -95,7 +100,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         mode = TextView(this).apply {
-            text = "ACTIVE MODE: JARVIS"
+            text = "ACTIVE MODE: $activeMode"
             textSize = 18f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -355,6 +360,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun launchPackage(packageName: String): Boolean {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            ?: return false
+        return try {
+            startActivity(launchIntent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openCamera(): Boolean {
+        return try {
+            startActivity(Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun handleSpeech(raw: String) {
         val text = raw.lowercase(Locale.ROOT)
 
@@ -386,6 +411,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 status.text = "Listening बंद है"
             }
 
+            text.contains("youtube") || text.contains("यूट्यूब") -> {
+                respond(if (launchPackage("com.google.android.youtube")) "YouTube खोल रहा हूँ।" else "YouTube नहीं मिला।")
+            }
+            text.contains("whatsapp") || text.contains("व्हाट्सएप") -> {
+                respond(if (launchPackage("com.whatsapp")) "WhatsApp खोल रहा हूँ।" else "WhatsApp नहीं मिला।")
+            }
+            text.contains("chrome") -> {
+                respond(if (launchPackage("com.android.chrome")) "Chrome खोल रहा हूँ।" else "Chrome नहीं मिला।")
+            }
+            text.contains("camera") || text.contains("कैमरा") -> {
+                respond(if (openCamera()) "Camera खोल रहा हूँ।" else "Camera नहीं खुल सका।")
+            }
+            text.contains("settings") || text.contains("सेटिंग") -> {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                    respond("Settings खोल रहा हूँ।")
+                } catch (_: Exception) {
+                    respond("Settings नहीं खुल सका।")
+                }
+            }
             text.contains("समय") ||
             text.contains("time") -> {
 

@@ -147,6 +147,20 @@ private fun JarvisScreen(
                     input = ""
                 }
 
+                command.contains("camera") || command.contains("कैमरा") -> {
+                    val reply = try {
+                        context.startActivity(
+                            Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                        )
+                        "Opening Camera."
+                    } catch (_: Exception) {
+                        "Camera नहीं खुल सका।"
+                    }
+                    messages.add(Message(reply, false))
+                    speak(reply)
+                    input = ""
+                }
+
                 command.contains("time") ||
                 command.contains("समय") -> {
                     val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
@@ -168,6 +182,9 @@ private fun JarvisScreen(
                 command.contains("settings") ||
                 command.contains("सेटिंग") -> {
                     openSettings()
+                    val reply = "Opening Settings."
+                    messages.add(Message(reply, false))
+                    speak(reply)
                     input = ""
                 }
             }
