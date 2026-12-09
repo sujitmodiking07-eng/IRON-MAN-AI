@@ -3,6 +3,11 @@ package com.ironman.ai
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.content
+import android.graphics.BitmapFactory
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 import android.Manifest
 import android.content.Intent
@@ -108,6 +113,24 @@ private fun JarvisScreen(
     val context = LocalContext.current
 
     val scope = rememberCoroutineScope()
+
+    val photoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null && !busy) {
+            messages.add(Message("📷 फोटो का विश्लेषण करें", true))
+            busy = true
+            status = "ANALYZING PHOTO"
+
+            scope.launch {
+                val answer = askMyraWithImage(context, uri)
+                messages.add(Message(answer, false))
+                speak(answer)
+                busy = false
+                status = "SYSTEM ONLINE"
+            }
+        }
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -293,6 +316,14 @@ private fun JarvisScreen(
                         .background(Panel)
                         .padding(10.dp)
                 ) {
+                    TextButton(
+                        enabled = !busy,
+                        onClick = { photoLauncher.launch("image/*") }
+                    ) {
+                        Icon(Icons.Default.Image, null, tint = Cyan)
+                        Text(" PHOTO ANALYSIS", color = Cyan)
+                    }
+
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = {
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -538,5 +569,60 @@ private suspend fun askMyra(question: String): String {
             ?: "मुझे जवाब नहीं मिला। दोबारा पूछिए।"
     } catch (e: Exception) {
         "MYRA Firebase error: ${e.message ?: "Internet जाँचें"}"
+    }
+}
+
+private suspend fun askMyraWithImage(context: Context, uri: Uri): String {
+    var bitmap: android.graphics.Bitmap? = null
+
+    return try {
+        bitmap = withContext(Dispatchers.IO) {
+            val bounds = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+
+            var sample = 1
+            while (
+                bounds.outWidth / sample > 1280 ||
+                bounds.outHeight / sample > 1280
+            ) {
+                sample *= 2
+            }
+
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+            }
+
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+        } ?: throw IllegalArgumentException("फोटो खुल नहीं सकी।")
+
+        val model = Firebase.ai(
+            backend = GenerativeBackend.googleAI()
+        ).generativeModel("gemini-4-hydrogen")
+
+        val prompt = content {
+            image(bitmap!!)
+            text(
+                "You are MYRA, an intelligent visual assistant. " +
+                "Carefully analyze this photo. Describe what is visible, " +
+                "identify important objects and answer in natural Hindi or Hinglish. " +
+                "Do not guess details that cannot be seen."
+            )
+        }
+
+        val response = model.generateContent(prompt)
+        response.text?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "फोटो का विश्लेषण हुआ, लेकिन जवाब नहीं मिला।"
+
+    } catch (e: Exception) {
+        "Photo analysis error: ${e.message ?: "Internet जाँचें"}"
+    } finally {
+        bitmap?.recycle()
     }
 }
